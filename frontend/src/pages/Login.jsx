@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/Logo.png";
@@ -8,22 +8,16 @@ import "./Login.css";
 export default function Login() {
   const navigate = useNavigate();
   const { login, loading, error } = useAuth();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() =>
+    localStorage.getItem("rememberMe") === "true" ? localStorage.getItem("rememberUsername") || "" : ""
+  );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState("");
-  const [remember, setRemember] = useState(false);
-
-  // Load remembered username on component mount
-  useEffect(() => {
-    const storedUsername = localStorage.getItem("rememberUsername");
-    const storedRemember = localStorage.getItem("rememberMe") === "true";
-    
-    if (storedUsername && storedRemember) {
-      setUsername(storedUsername);
-      setRemember(true);
-    }
-  }, []);
+  // Isi awal dari "Ingat saya" dibaca langsung saat state dibuat (tanpa useEffect).
+  const [remember, setRemember] = useState(() =>
+    localStorage.getItem("rememberMe") === "true" && Boolean(localStorage.getItem("rememberUsername"))
+  );
 
   const handleLogin = async (e) => {
     e.preventDefault();

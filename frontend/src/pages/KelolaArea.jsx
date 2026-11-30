@@ -2,15 +2,28 @@ import { useEffect, useState } from "react";
 import AdminTopbar from "../components/AdminTopbar";
 import AdminSidebar from "../components/AdminSidebar";
 import DeleteConfirmation from "../components/DeleteConfirmation";
+import FormModal, { FormField } from "../components/FormModal";
 import { areaAPI } from "../service/api";
+import { fieldA11y } from "../utils/formUtils";
 import "./KelolaArea.css";
 
 import {
     FiEdit2,
+    FiHome,
+    FiLayers,
+    FiMapPin,
     FiPlus,
+    FiToggleRight,
     FiTrash2,
-    FiX,
 } from "react-icons/fi";
+
+const EMPTY_AREA_FORM = { nama: "", lantai: "1", status: "aktif" };
+
+const toAreaForm = (area) => ({
+  nama: area.nama_ruangan || area.nama || "",
+  lantai: area.lantai !== undefined ? String(area.lantai) : String(area.deskripsi || "1"),
+  status: area.status || "aktif",
+});
 
 export default function KelolaArea() {
   const [areas, setAreas] = useState([]);
@@ -20,8 +33,10 @@ export default function KelolaArea() {
   // Modal state
   const [showModal, setShowModal] = useState(false);
   const [editingArea, setEditingArea] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", lantai: "1", status: "aktif" });
+  const [formData, setFormData] = useState(EMPTY_AREA_FORM);
   const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -70,32 +85,44 @@ export default function KelolaArea() {
   };
 
   const handleOpenModal = (area = null) => {
-    if (area) {
-      setEditingArea(area);
-      setFormData({
-        nama: area.nama_ruangan || area.nama || "",
-        lantai: area.lantai !== undefined ? String(area.lantai) : String(area.deskripsi || "1"),
-        status: area.status || "aktif"
-      });
-    } else {
-      setEditingArea(null);
-      setFormData({ nama: "", lantai: "1", status: "aktif" });
-    }
+    setEditingArea(area);
+    setFormData(area ? toAreaForm(area) : EMPTY_AREA_FORM);
+    setFormErrors({});
+    setSubmitError("");
     setShowModal(true);
   };
 
   const handleCloseModal = () => {
     setShowModal(false);
     setEditingArea(null);
-    setFormData({ nama: "", lantai: "1", status: "aktif" });
+    setFormData(EMPTY_AREA_FORM);
+    setFormErrors({});
+    setSubmitError("");
+  };
+
+  const handleReset = () => {
+    setFormData(editingArea ? toAreaForm(editingArea) : EMPTY_AREA_FORM);
+    setFormErrors({});
+    setSubmitError("");
+  };
+
+  const handleChange = (field) => (e) => {
+    const { value } = e.target;
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (formErrors[field]) {
+      setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.nama.trim()) {
-      alert("Nama area harus diisi");
-      return;
-    }
+
+    const errors = {};
+    if (!formData.nama.trim()) errors.nama = "Nama ruangan wajib diisi";
+    if (!String(formData.lantai).trim()) errors.lantai = "Lantai wajib diisi";
+    setFormErrors(errors);
+    setSubmitError("");
+    if (Object.keys(errors).length > 0) return;
 
     try {
       setSaving(true);
@@ -117,7 +144,7 @@ export default function KelolaArea() {
       fetchArea();
     } catch (err) {
       console.log(err);
-      alert("Terjadi kesalahan saat menyimpan area. Silakan coba lagi.");
+      setSubmitError(err.response?.data?.message || "Terjadi kesalahan saat menyimpan area. Silakan coba lagi.");
     } finally {
       setSaving(false);
     }
@@ -212,56 +239,44 @@ export default function KelolaArea() {
       </main>
 
       {/* MODAL */}
-      {showModal && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{editingArea ? "Edit Area" : "Tambah Area"}</h2>
-              <FiX className="close-btn" onClick={handleCloseModal} />
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Nama Ruangan</label>
-                <input
-                  type="text"
-                  value={formData.nama}
-                  onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                  placeholder="Masukkan nama ruangan"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Lantai</label>
-                <input
-                  type="text"
-                  value={formData.lantai}
-                  onChange={(e) => setFormData({ ...formData, lantai: e.target.value })}
-                  placeholder="Masukkan lantai ruangan"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Status</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                >
-                  <option value="aktif">Aktif</option>
-                  <option value="nonaktif">Nonaktif</option>
-                </select>
-              </div>
-              <div className="modal-actions">
-                <button type="button" className="btn-cancel" onClick={handleCloseModal}>
-                  Batal
-                </button>
-                <button type="submit" className="btn-save" disabled={saving}>
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <FormModal
+        show={showModal}
+        title={editingArea ? "Edit Area" : "Tambah Area"}
+        icon={editingArea ? <FiEdit2 /> : <FiMapPin />}
+        onClose={handleCloseModal}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        saving={saving}
+        error={submitError}
+      >
+        <FormField id="area-nama" label="Nama Ruangan" icon={<FiHome />} required full error={formErrors.nama}>
+          <input
+            {...fieldA11y("area-nama", formErrors.nama)}
+            type="text"
+            value={formData.nama}
+            onChange={handleChange("nama")}
+            placeholder="Contoh: Ruang Rapat, Toilet Lt. 2"
+            autoFocus
+          />
+        </FormField>
+
+        <FormField id="area-lantai" label="Lantai" icon={<FiLayers />} required error={formErrors.lantai}>
+          <input
+            {...fieldA11y("area-lantai", formErrors.lantai)}
+            type="text"
+            value={formData.lantai}
+            onChange={handleChange("lantai")}
+            placeholder="Contoh: 1"
+          />
+        </FormField>
+
+        <FormField id="area-status" label="Status" icon={<FiToggleRight />} required>
+          <select id="area-status" value={formData.status} onChange={handleChange("status")}>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+        </FormField>
+      </FormModal>
 
       <DeleteConfirmation
         show={showDeleteModal}

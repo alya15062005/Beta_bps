@@ -2,15 +2,35 @@ import { useEffect, useState } from "react";
 import AdminTopbar from "../components/AdminTopbar";
 import AdminSidebar from "../components/AdminSidebar";
 import DeleteConfirmation from "../components/DeleteConfirmation";
+import FormModal, { FormField } from "../components/FormModal";
 import { tugasAPI } from "../service/api";
+import { fieldA11y } from "../utils/formUtils";
 import "./KelolaTugas.css";
 
 import {
+    FiAlignLeft,
+    FiClipboard,
     FiEdit2,
+    FiFolder,
     FiPlus,
+    FiToggleRight,
     FiTrash2,
-    FiX,
+    FiType,
 } from "react-icons/fi";
+
+const EMPTY_TUGAS_FORM = {
+  nama_tugas: "",
+  deskripsi: "",
+  kategori: "Pembersihan",
+  status: "aktif",
+};
+
+const toTugasForm = (item) => ({
+  nama_tugas: item.nama_tugas,
+  deskripsi: item.deskripsi ?? "",
+  kategori: item.kategori || "Pembersihan",
+  status: item.status || "aktif",
+});
 
 export default function KelolaTugas() {
   const [tugas, setTugas] = useState([]);
@@ -26,12 +46,8 @@ export default function KelolaTugas() {
   const [deleteItem, setDeleteItem] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const [formData, setFormData] = useState({
-    nama_tugas: "",
-    deskripsi: "",
-    kategori: "Pembersihan",
-    status: "aktif",
-  });
+  const [formData, setFormData] = useState(EMPTY_TUGAS_FORM);
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
     fetchTugas();
@@ -77,39 +93,35 @@ export default function KelolaTugas() {
   };
 
   const handleOpenModal = (item = null) => {
-    if (item) {
-      setEditingTugas(item);
-
-      setFormData({
-        nama_tugas: item.nama_tugas,
-        deskripsi: item.deskripsi ?? "",
-        kategori: item.kategori || "Pembersihan",
-        status: item.status || "aktif",
-      });
-    } else {
-      setEditingTugas(null);
-
-      setFormData({
-        nama_tugas: "",
-        deskripsi: "",
-        kategori: "Pembersihan",
-        status: "aktif",
-      });
-    }
-
+    setEditingTugas(item);
+    setFormData(item ? toTugasForm(item) : EMPTY_TUGAS_FORM);
     setShowModal(true);
     setFormError("");
+    setSubmitError("");
   };
 
   const handleCloseModal = () => {
     setShowModal(false);
   };
 
+  const handleReset = () => {
+    setFormData(editingTugas ? toTugasForm(editingTugas) : EMPTY_TUGAS_FORM);
+    setFormError("");
+    setSubmitError("");
+  };
+
+  const handleChange = (field) => (e) => {
+    const { value } = e.target;
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field === "nama_tugas" && formError) setFormError("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError("");
 
     if (!formData.nama_tugas.trim()) {
-      alert("Nama tugas harus diisi");
+      setFormError("Nama tugas wajib diisi");
       return;
     }
 
@@ -139,7 +151,7 @@ export default function KelolaTugas() {
       await fetchTugas();
     } catch (err) {
       console.log(err);
-      alert("Terjadi kesalahan");
+      setSubmitError(err.response?.data?.message || "Gagal menyimpan tugas. Silakan coba lagi.");
     } finally {
       setSaving(false);
     }
@@ -252,119 +264,52 @@ export default function KelolaTugas() {
       </main>
 
       {/* MODAL */}
-      {showModal && (
-        <div
-          className="modal-overlay"
-          onClick={handleCloseModal}
-        >
-          <div
-            className="modal-content"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h2>
-                {editingTugas
-                  ? "Edit Tugas"
-                  : "Tambah Tugas"}
-              </h2>
+      <FormModal
+        show={showModal}
+        title={editingTugas ? "Edit Tugas" : "Tambah Tugas"}
+        icon={editingTugas ? <FiEdit2 /> : <FiClipboard />}
+        onClose={handleCloseModal}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        saving={saving}
+        error={submitError}
+      >
+        <FormField id="tugas-nama" label="Nama Tugas" icon={<FiType />} required full error={formError}>
+          <input
+            {...fieldA11y("tugas-nama", formError)}
+            type="text"
+            placeholder="Contoh: Menyapu lantai, Mengepel toilet"
+            value={formData.nama_tugas}
+            onChange={handleChange("nama_tugas")}
+            autoFocus
+          />
+        </FormField>
 
-              <FiX
-                className="close-btn"
-                onClick={handleCloseModal}
-              />
-            </div>
+        <FormField id="tugas-deskripsi" label="Deskripsi" icon={<FiAlignLeft />} full hint="Opsional, jelaskan detail pekerjaan">
+          <textarea
+            id="tugas-deskripsi"
+            rows="3"
+            placeholder="Detail atau langkah pengerjaan tugas"
+            value={formData.deskripsi}
+            onChange={handleChange("deskripsi")}
+          />
+        </FormField>
 
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Nama Tugas</label>
+        <FormField id="tugas-kategori" label="Kategori" icon={<FiFolder />} required>
+          <select id="tugas-kategori" value={formData.kategori} onChange={handleChange("kategori")}>
+            <option>Pembersihan</option>
+            <option>Sanitasi</option>
+            <option>Pengumpulan Sampah</option>
+          </select>
+        </FormField>
 
-                <input
-                  type="text"
-                  value={formData.nama_tugas}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      nama_tugas: e.target.value,
-                    })
-                  }
-                  required
-                />
-                {formError && (
-                  <div style={{ color: "#b00020", fontSize: 13, marginTop: 6 }}>{formError}</div>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label>Deskripsi</label>
-
-                <textarea
-                  rows="3"
-                  value={formData.deskripsi}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      deskripsi: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Kategori</label>
-
-                <select
-                  value={formData.kategori}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      kategori: e.target.value,
-                    })
-                  }
-                >
-                  <option>Pembersihan</option>
-                  <option>Sanitasi</option>
-                  <option>Pengumpulan Sampah</option>
-                </select>
-              </div>
-
-                      <div className="form-group">
-                <label>Status</label>
-
-                <select
-                  value={formData.status}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      status: e.target.value,
-                    })
-                  }
-                >
-                  <option value="aktif">Aktif</option>
-                  <option value="non-aktif">Nonaktif</option>
-                </select>
-              </div>
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  onClick={handleCloseModal}
-                >
-                  Batal
-                </button>
-
-                <button
-                  type="submit"
-                  className="btn-save"
-                  disabled={saving}
-                >
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        <FormField id="tugas-status" label="Status" icon={<FiToggleRight />} required>
+          <select id="tugas-status" value={formData.status} onChange={handleChange("status")}>
+            <option value="aktif">Aktif</option>
+            <option value="non-aktif">Nonaktif</option>
+          </select>
+        </FormField>
+      </FormModal>
 
       <DeleteConfirmation
         show={showDeleteModal}

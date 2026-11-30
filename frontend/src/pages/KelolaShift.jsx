@@ -2,14 +2,19 @@ import { useEffect, useState } from "react";
 import AdminTopbar from "../components/AdminTopbar";
 import AdminSidebar from "../components/AdminSidebar";
 import DeleteConfirmation from "../components/DeleteConfirmation";
+import FormModal, { FormField } from "../components/FormModal";
 import { shiftAPI } from "../service/api";
+import { fieldA11y } from "../utils/formUtils";
 import "./KelolaShift.css";
 
 import {
+  FiClock,
   FiEdit2,
   FiPlus,
+  FiSunrise,
+  FiSunset,
+  FiTag,
   FiTrash2,
-  FiX,
 } from "react-icons/fi";
 
 export default function KelolaShift() {
@@ -19,6 +24,9 @@ export default function KelolaShift() {
   const [showModal, setShowModal] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [initialForm, setInitialForm] = useState(null);
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -90,16 +98,32 @@ export default function KelolaShift() {
     }
 
     setFormData(updatedData);
+    if (formErrors.nama_shift) {
+      setFormErrors((prev) => ({ ...prev, nama_shift: undefined }));
+    }
+  };
+
+  const handleTimeChange = (field) => (e) => {
+    const { value } = e.target;
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (formErrors.jam_mulai || formErrors.jam_selesai) {
+      setFormErrors((prev) => ({ ...prev, jam_mulai: undefined, jam_selesai: undefined }));
+    }
   };
 
   const handleOpenModal = (shift = null) => {
+    setFormErrors({});
+    setSubmitError("");
+
     if (shift) {
-      setEditingShift(shift);
-      setFormData({
+      const data = {
         nama_shift: shift.nama_shift,
         jam_mulai: shift.jam_mulai,
         jam_selesai: shift.jam_selesai,
-      });
+      };
+      setEditingShift(shift);
+      setFormData(data);
+      setInitialForm(data);
     } else {
       setEditingShift(null);
       const newData = {
@@ -114,6 +138,7 @@ export default function KelolaShift() {
       }
 
       setFormData(newData);
+      setInitialForm(newData);
     }
 
     setShowModal(true);
@@ -121,6 +146,12 @@ export default function KelolaShift() {
 
   const handleCloseModal = () => {
     setShowModal(false);
+  };
+
+  const handleReset = () => {
+    if (initialForm) setFormData(initialForm);
+    setFormErrors({});
+    setSubmitError("");
   };
 
   const parseTimeToMinutes = (time) => {
@@ -140,23 +171,30 @@ export default function KelolaShift() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.nama_shift || !formData.jam_mulai || !formData.jam_selesai) {
-      alert("Semua field wajib diisi");
+    const errors = {};
+    if (!formData.nama_shift?.trim()) errors.nama_shift = "Nama shift wajib diisi";
+    if (!formData.jam_mulai) errors.jam_mulai = "Jam mulai wajib diisi";
+    if (!formData.jam_selesai) errors.jam_selesai = "Jam selesai wajib diisi";
+    setSubmitError("");
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
 
     const startMinutes = parseTimeToMinutes(formData.jam_mulai);
     const endMinutes = parseTimeToMinutes(formData.jam_selesai);
 
-    if (startMinutes === null || endMinutes === null) {
-      alert("Format jam tidak valid");
+    if (startMinutes === null || Number.isNaN(startMinutes) || endMinutes === null || Number.isNaN(endMinutes)) {
+      setFormErrors({ jam_mulai: "Format jam tidak valid" });
       return;
     }
 
     if (startMinutes >= endMinutes) {
-      alert("Jam mulai harus lebih awal daripada jam selesai");
+      setFormErrors({ jam_selesai: "Jam selesai harus setelah jam mulai" });
       return;
     }
+    setFormErrors({});
 
     const hasOverlap = shifts.some((item) => {
       if (editingShift && item.id_shift === editingShift.id_shift) {
@@ -166,7 +204,7 @@ export default function KelolaShift() {
     });
 
     if (hasOverlap) {
-      alert("Shift tersebut bertabrakan dengan shift yang sudah ada. Gunakan jam mulai setelah jam selesai shift sebelumnya.");
+      setSubmitError("Shift tersebut bertabrakan dengan shift yang sudah ada. Gunakan jam mulai setelah jam selesai shift sebelumnya.");
       return;
     }
 
@@ -183,10 +221,14 @@ export default function KelolaShift() {
       fetchShift();
     } catch (err) {
       console.log(err);
+      setSubmitError(err.response?.data?.message || "Gagal menyimpan shift. Silakan coba lagi.");
     } finally {
       setSaving(false);
     }
   };
+
+  const jamMulaiAutoFilled =
+    !editingShift && Boolean(initialForm?.jam_mulai) && formData.jam_mulai === initialForm.jam_mulai;
 
   return (
     <div className="kelola-shift-page">
@@ -257,52 +299,52 @@ export default function KelolaShift() {
       </main>
 
       {/* MODAL */}
-      {showModal && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{editingShift ? "Edit Shift" : "Tambah Shift"}</h2>
-              <FiX onClick={handleCloseModal} />
-            </div>
+      <FormModal
+        show={showModal}
+        title={editingShift ? "Edit Shift" : "Tambah Shift"}
+        icon={editingShift ? <FiEdit2 /> : <FiClock />}
+        onClose={handleCloseModal}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        saving={saving}
+        error={submitError}
+      >
+        <FormField id="shift-nama" label="Nama Shift" icon={<FiTag />} required full error={formErrors.nama_shift}>
+          <input
+            {...fieldA11y("shift-nama", formErrors.nama_shift)}
+            type="text"
+            placeholder="Contoh: Pagi, Siang, Sore"
+            value={formData.nama_shift}
+            onChange={(e) => handleShiftNameChange(e.target.value)}
+            autoFocus
+          />
+        </FormField>
 
-            <form onSubmit={handleSubmit}>
-              <input
-                type="text"
-                placeholder="Nama Shift"
-                value={formData.nama_shift}
-                onChange={(e) =>
-                  handleShiftNameChange(e.target.value)
-                }
-              />
+        <FormField
+          id="shift-mulai"
+          label="Jam Mulai"
+          icon={<FiSunrise />}
+          required
+          error={formErrors.jam_mulai}
+          hint={jamMulaiAutoFilled ? "Otomatis dari jam selesai shift terakhir" : undefined}
+        >
+          <input
+            {...fieldA11y("shift-mulai", formErrors.jam_mulai)}
+            type="time"
+            value={formData.jam_mulai}
+            onChange={handleTimeChange("jam_mulai")}
+          />
+        </FormField>
 
-              <input
-                type="time"
-                value={formData.jam_mulai}
-                onChange={(e) =>
-                  setFormData({ ...formData, jam_mulai: e.target.value })
-                }
-              />
-
-              <input
-                type="time"
-                value={formData.jam_selesai}
-                onChange={(e) =>
-                  setFormData({ ...formData, jam_selesai: e.target.value })
-                }
-              />
-
-              <div className="modal-actions">
-                <button type="button" onClick={handleCloseModal}>
-                  Batal
-                </button>
-                <button type="submit">
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        <FormField id="shift-selesai" label="Jam Selesai" icon={<FiSunset />} required error={formErrors.jam_selesai}>
+          <input
+            {...fieldA11y("shift-selesai", formErrors.jam_selesai)}
+            type="time"
+            value={formData.jam_selesai}
+            onChange={handleTimeChange("jam_selesai")}
+          />
+        </FormField>
+      </FormModal>
 
       <DeleteConfirmation
         show={showDeleteModal}

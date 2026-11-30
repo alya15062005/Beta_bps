@@ -81,25 +81,102 @@
   color: #364153;
 }
 
-/* MODAL */
-.user-modal-overlay {
-  position: fixed;
-  inset: 0;
+/* ===== Tabel: identitas & kontak ===== */
+.kelola-user-page .user-identity {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 1000;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.user-modal-content {
-  width: min(100%, 440px);
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 24px;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+.kelola-user-page .user-name {
+  font-weight: 600;
+  color: #111827;
+}
+
+.kelola-user-page .user-nip,
+.kelola-user-page .user-muted {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.kelola-user-page .user-username {
+  color: #374151;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.kelola-user-page .user-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.kelola-user-page .user-contact span,
+.kelola-user-page .user-contact a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kelola-user-page .user-wa {
+  color: #15803d;
+  text-decoration: none;
+  width: fit-content;
+}
+
+.kelola-user-page .user-wa:hover {
+  text-decoration: underline;
+}
+
+.kelola-user-page .mini-avatar {
+  flex-shrink: 0;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.kelola-user-page .aksi {
+  white-space: nowrap;
+}
+
+.kelola-user-page .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background 0.15s ease;
+}
+
+.kelola-user-page .icon-btn.edit { color: #2563eb; }
+.kelola-user-page .icon-btn.edit:hover { background: #eff6ff; }
+.kelola-user-page .icon-btn.delete { color: #dc2626; }
+.kelola-user-page .icon-btn.delete:hover { background: #fef2f2; }
+
+/* ===== Alert ===== */
+.kelola-user-page .user-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+.kelola-user-page .user-alert-close {
+  cursor: pointer;
+  flex-shrink: 0;
 }

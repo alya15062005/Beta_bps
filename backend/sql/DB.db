@@ -1,125 +1,217 @@
-CREATE TABLE users (
-  id_user BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  username VARCHAR(50) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
-  nama_lengkap VARCHAR(100) NOT NULL,
-  role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'pengawas', 'user')),
-  email VARCHAR(100),
-  foto VARCHAR(255),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- =====================================================================
+-- Skema database BETA (Bersih, Tertata dan Aman) - BPS Kota Sukabumi
+-- Target: MySQL 8 / MariaDB 10.4+
+--
+-- Cara pakai (database baru / kosong):
+--   phpMyAdmin -> pilih database -> tab Impor -> pilih file ini -> Kirim
+--   atau: mysql -u <user> -p <nama_db> < DB.db
+--
+-- Aman dijalankan ulang: semua tabel memakai CREATE TABLE IF NOT EXISTS,
+-- jadi tabel dan data yang sudah ada TIDAK dihapus atau diubah.
+--
+-- Setelah impor, buat akun admin pertama dari folder backend:
+--   node src/utils/addUser.js
+-- =====================================================================
 
-CREATE TABLE ob (
-  id_ob BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nama_ob VARCHAR(100) UNIQUE NOT NULL,
-  kontak VARCHAR(20),
-  status VARCHAR(20) DEFAULT 'aktif'
-    CHECK (status IN ('aktif', 'non-aktif')),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE TABLE satpam (
-  id_satpam BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nama_satpam VARCHAR(100) NOT NULL,
-  kontak VARCHAR(20),
-  status VARCHAR(20) DEFAULT 'aktif',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- ---------------------------------------------------------------------
+-- users: akun login (admin / pengawas / user)
+-- status: 'aktif' | 'nonaktif'
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `users` (
+  `id_user` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(50) NOT NULL,
+  `password` VARCHAR(255) NOT NULL,
+  `nama_lengkap` VARCHAR(100) NOT NULL,
+  `role` VARCHAR(20) NOT NULL,
+  `email` VARCHAR(100) DEFAULT NULL,
+  `foto` VARCHAR(255) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `status` VARCHAR(20) DEFAULT 'aktif',
+  `nip` VARCHAR(30) DEFAULT NULL,
+  `no_whatsapp` VARCHAR(20) DEFAULT NULL,
+  PRIMARY KEY (`id_user`),
+  UNIQUE KEY `username` (`username`),
+  CONSTRAINT `users_role_check` CHECK (`role` IN ('admin', 'pengawas', 'user'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE ruangan (
-  id_ruangan BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nama_ruangan VARCHAR(100) NOT NULL,
-  lantai VARCHAR(10) NOT NULL,
-  status VARCHAR(20) DEFAULT 'aktif' CHECK (status IN ('aktif', 'non-aktif')),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE(nama_ruangan, lantai)
-);
+-- ---------------------------------------------------------------------
+-- ob: petugas kebersihan (Office Boy)
+-- status: 'aktif' | 'nonaktif'  (sesuai validasi di penugasanController)
+-- Nama constraint sengaja sama dengan yang dibuat ensureOBStatusColumn()
+-- agar server tidak menambah constraint kedua saat start.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ob` (
+  `id_ob` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nama_ob` VARCHAR(100) NOT NULL,
+  `kontak` VARCHAR(20) DEFAULT NULL,
+  `status` VARCHAR(20) DEFAULT 'aktif',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_ob`),
+  UNIQUE KEY `nama_ob` (`nama_ob`),
+  CONSTRAINT `ob_status_check` CHECK (`status` IN ('aktif', 'nonaktif'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE tugas (
-  id_tugas BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nama_tugas VARCHAR(100) NOT NULL,
-  deskripsi TEXT,
-  kategori VARCHAR(50) DEFAULT 'Pembersihan',
-  status VARCHAR(20) DEFAULT 'aktif' CHECK (status IN ('aktif', 'non-aktif')),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE shift (
-  id_shift BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nama_shift VARCHAR(100) NOT NULL,
-  jam_mulai TIME NOT NULL,
-  jam_selesai TIME NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- ---------------------------------------------------------------------
+-- satpam: petugas keamanan
+-- status: 'aktif' | 'nonaktif'
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `satpam` (
+  `id_satpam` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nama_satpam` VARCHAR(100) NOT NULL,
+  `kontak` VARCHAR(20) DEFAULT NULL,
+  `status` VARCHAR(20) DEFAULT 'aktif',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_satpam`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE penugasan (
-  id_penugasan BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  id_user BIGINT UNSIGNED NOT NULL,
-  id_ob BIGINT UNSIGNED,
-  id_ruangan BIGINT UNSIGNED,
-  id_tugas BIGINT UNSIGNED,
-  tanggal_awal DATE NOT NULL,
-  tanggal_akhir DATE NOT NULL,
-  kode_pengerjaan VARCHAR(50) UNIQUE,
-  shift VARCHAR(20),
-  deskripsi TEXT,
-  catatan_khusus TEXT, 
-  rolling_mingguan BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (id_user) REFERENCES users(id_user) ON DELETE CASCADE,
-  FOREIGN KEY (id_ob) REFERENCES ob(id_ob) ON DELETE SET NULL,
-  FOREIGN KEY (id_ruangan) REFERENCES ruangan(id_ruangan) ON DELETE SET NULL,
-  FOREIGN KEY (id_tugas) REFERENCES tugas(id_tugas) ON DELETE SET NULL
-);
+-- ---------------------------------------------------------------------
+-- ruangan: area/ruangan yang dibersihkan (menu "Kelola Area")
+-- status: 'aktif' | 'non-aktif'  (areaModel menormalkan 'nonaktif' -> 'non-aktif')
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ruangan` (
+  `id_ruangan` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nama_ruangan` VARCHAR(100) NOT NULL,
+  `lantai` VARCHAR(10) NOT NULL,
+  `status` VARCHAR(20) DEFAULT 'aktif',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_ruangan`),
+  UNIQUE KEY `nama_ruangan` (`nama_ruangan`, `lantai`),
+  CONSTRAINT `ruangan_status_check` CHECK (`status` IN ('aktif', 'non-aktif'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE laporan (
-  id_laporan BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  id_penugasan BIGINT UNSIGNED NOT NULL,
-  id_user_pengawas BIGINT UNSIGNED,
-  tanggal DATE NOT NULL,
-  shift VARCHAR(20),
-  status_kehadiran VARCHAR(20) NOT NULL CHECK (status_kehadiran IN ('hadir', 'tidak-hadir', 'izin')),
-  person_assigned VARCHAR(100),
-  nilai VARCHAR(20) NOT NULL CHECK (nilai IN ('green', 'yellow', 'red')),
-  status VARCHAR(20) GENERATED ALWAYS AS (
+-- ---------------------------------------------------------------------
+-- tugas: jenis pekerjaan kebersihan
+-- status: 'aktif' | 'non-aktif'
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `tugas` (
+  `id_tugas` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nama_tugas` VARCHAR(100) NOT NULL,
+  `deskripsi` TEXT DEFAULT NULL,
+  `kategori` VARCHAR(50) DEFAULT 'Pembersihan',
+  `status` VARCHAR(20) DEFAULT 'aktif',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_tugas`),
+  CONSTRAINT `tugas_status_check` CHECK (`status` IN ('aktif', 'non-aktif'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+-- shift: jam kerja (Pagi, Siang, Sore, ...)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `shift` (
+  `id_shift` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nama_shift` VARCHAR(100) NOT NULL,
+  `jam_mulai` TIME NOT NULL,
+  `jam_selesai` TIME NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_shift`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+-- penugasan: jadwal OB di ruangan tertentu untuk tugas tertentu
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `penugasan` (
+  `id_penugasan` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_user` BIGINT UNSIGNED NOT NULL,
+  `id_ob` BIGINT UNSIGNED DEFAULT NULL,
+  `id_ruangan` BIGINT UNSIGNED DEFAULT NULL,
+  `id_tugas` BIGINT UNSIGNED DEFAULT NULL,
+  `tanggal_awal` DATE NOT NULL,
+  `tanggal_akhir` DATE NOT NULL,
+  `kode_pengerjaan` VARCHAR(50) DEFAULT NULL,
+  `shift` VARCHAR(20) DEFAULT NULL,
+  `deskripsi` TEXT DEFAULT NULL,
+  `catatan_khusus` TEXT DEFAULT NULL,
+  `rolling_mingguan` TINYINT(1) DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_penugasan`),
+  UNIQUE KEY `kode_pengerjaan` (`kode_pengerjaan`),
+  KEY `id_user` (`id_user`),
+  KEY `id_ob` (`id_ob`),
+  KEY `id_ruangan` (`id_ruangan`),
+  KEY `id_tugas` (`id_tugas`),
+  CONSTRAINT `penugasan_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE,
+  CONSTRAINT `penugasan_ibfk_2` FOREIGN KEY (`id_ob`) REFERENCES `ob` (`id_ob`) ON DELETE SET NULL,
+  CONSTRAINT `penugasan_ibfk_3` FOREIGN KEY (`id_ruangan`) REFERENCES `ruangan` (`id_ruangan`) ON DELETE SET NULL,
+  CONSTRAINT `penugasan_ibfk_4` FOREIGN KEY (`id_tugas`) REFERENCES `tugas` (`id_tugas`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------
+-- laporan: hasil pengawasan per penugasan
+-- status dihitung otomatis dari nilai (green/yellow/red)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `laporan` (
+  `id_laporan` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_penugasan` BIGINT UNSIGNED NOT NULL,
+  `id_user_pengawas` BIGINT UNSIGNED DEFAULT NULL,
+  `tanggal` DATE NOT NULL,
+  `shift` VARCHAR(20) DEFAULT NULL,
+  `status_kehadiran` VARCHAR(20) NOT NULL,
+  `person_assigned` VARCHAR(100) DEFAULT NULL,
+  `nilai` VARCHAR(20) NOT NULL,
+  `status` VARCHAR(20) GENERATED ALWAYS AS (
     CASE
-      WHEN nilai = 'green' THEN 'selesai'
-      WHEN nilai = 'yellow' THEN 'perlu-perbaikan'
-      WHEN nilai = 'red' THEN 'belum-selesai'
+      WHEN `nilai` = 'green' THEN 'selesai'
+      WHEN `nilai` = 'yellow' THEN 'perlu-perbaikan'
+      WHEN `nilai` = 'red' THEN 'belum-selesai'
       ELSE 'pending'
     END
   ) STORED,
-  catatan TEXT,
-  foto_path VARCHAR(255),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (id_penugasan) REFERENCES penugasan(id_penugasan) ON DELETE CASCADE,
-  FOREIGN KEY (id_user_pengawas) REFERENCES users(id_user) ON DELETE SET NULL
-);
+  `catatan` TEXT DEFAULT NULL,
+  `foto_path` VARCHAR(255) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_laporan`),
+  KEY `id_penugasan` (`id_penugasan`),
+  KEY `id_user_pengawas` (`id_user_pengawas`),
+  CONSTRAINT `laporan_kehadiran_check` CHECK (`status_kehadiran` IN ('hadir', 'tidak-hadir', 'izin')),
+  CONSTRAINT `laporan_nilai_check` CHECK (`nilai` IN ('green', 'yellow', 'red')),
+  CONSTRAINT `laporan_ibfk_1` FOREIGN KEY (`id_penugasan`) REFERENCES `penugasan` (`id_penugasan`) ON DELETE CASCADE,
+  CONSTRAINT `laporan_ibfk_2` FOREIGN KEY (`id_user_pengawas`) REFERENCES `users` (`id_user`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE aktivitas (
-  id_aktivitas BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  id_user BIGINT UNSIGNED,
-  nama_user VARCHAR(255),
-  role_user VARCHAR(50),
-  tipe_aktivitas VARCHAR(50) NOT NULL,
-  aksi VARCHAR(100) NOT NULL,
-  nama_entitas VARCHAR(255),
-  id_entitas INTEGER,
-  detail TEXT,
-  area_terkait VARCHAR(255),
-  status VARCHAR(50) DEFAULT 'selesai',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- ---------------------------------------------------------------------
+-- aktivitas: log aktivitas (login, tambah/ubah/hapus data, dll.)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `aktivitas` (
+  `id_aktivitas` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_user` BIGINT UNSIGNED DEFAULT NULL,
+  `nama_user` VARCHAR(255) DEFAULT NULL,
+  `role_user` VARCHAR(50) DEFAULT NULL,
+  `tipe_aktivitas` VARCHAR(50) NOT NULL,
+  `aksi` VARCHAR(100) NOT NULL,
+  `nama_entitas` VARCHAR(255) DEFAULT NULL,
+  `id_entitas` INT DEFAULT NULL,
+  `detail` TEXT DEFAULT NULL,
+  `area_terkait` VARCHAR(255) DEFAULT NULL,
+  `status` VARCHAR(50) DEFAULT 'selesai',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_aktivitas`),
+  KEY `idx_aktivitas_user` (`id_user`),
+  KEY `idx_aktivitas_tipe` (`tipe_aktivitas`),
+  KEY `idx_aktivitas_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Indexes untuk performa
-CREATE INDEX idx_aktivitas_user ON aktivitas(id_user);
-CREATE INDEX idx_aktivitas_tipe ON aktivitas(tipe_aktivitas);
-CREATE INDEX idx_aktivitas_created ON aktivitas(created_at DESC);
+SET FOREIGN_KEY_CHECKS = 1;
 
+-- =====================================================================
+-- PERBAIKAN untuk database yang SUDAH ADA (jalankan manual, sekali saja)
+-- ---------------------------------------------------------------------
+-- Tabel `ob` versi lama punya dua CHECK yang bertentangan:
+--   CHECK (status IN ('aktif','non-aktif'))   <- dari skema lama
+--   ob_status_check  (status IN ('aktif','nonaktif'))  <- dari server
+-- Akibatnya OB tidak bisa diubah ke nonaktif. Cek nama constraint lama:
+--   SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS
+--   WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'ob';
+-- Lalu hapus yang berisi 'non-aktif' (di MariaDB biasanya bernama `status`):
+--   ALTER TABLE ob DROP CONSTRAINT `status`;
+-- =====================================================================

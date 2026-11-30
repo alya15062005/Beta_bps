@@ -136,6 +136,8 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
+// Hook ini sengaja di file yang sama dengan AuthProvider; aturan fast-refresh hanya soal dev reload.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {

@@ -2,9 +2,19 @@ import { useEffect, useState } from "react";
 import AdminTopbar from "../components/AdminTopbar";
 import AdminSidebar from "../components/AdminSidebar";
 import DeleteConfirmation from "../components/DeleteConfirmation";
+import FormModal, { FormField } from "../components/FormModal";
 import { penugasanAPI } from "../service/api";
+import { fieldA11y, sanitizePhoneInput, validatePhone } from "../utils/formUtils";
 import "./KelolaUser.css";
-import { FiEdit2, FiPlus, FiTrash2, FiX } from "react-icons/fi";
+import { FiEdit2, FiPhone, FiPlus, FiShield, FiToggleRight, FiTrash2, FiUser } from "react-icons/fi";
+
+const EMPTY_SATPAM_FORM = { nama_satpam: "", kontak: "", status: "aktif" };
+
+const toSatpamForm = (item) => ({
+  nama_satpam: item.nama_satpam || "",
+  kontak: item.kontak || "",
+  status: item.status || "aktif",
+});
 
 export default function KelolaSatpam() {
   const [satpam, setSatpam] = useState([]);
@@ -17,7 +27,9 @@ export default function KelolaSatpam() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteItem, setDeleteItem] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [formData, setFormData] = useState({ nama_satpam: "", kontak: "", status: "aktif" });
+  const [formData, setFormData] = useState(EMPTY_SATPAM_FORM);
+  const [formErrors, setFormErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => { fetchSatpam(); }, []);
 
@@ -33,30 +45,49 @@ export default function KelolaSatpam() {
     }
   };
 
-  const resetForm = () => setFormData({ nama_satpam: "", kontak: "", status: "aktif" });
-
   const handleOpenModal = (item = null) => {
     setEditingSatpam(item);
-    setFormData(item ? { nama_satpam: item.nama_satpam, kontak: item.kontak || "", status: item.status || "aktif" } : { nama_satpam: "", kontak: "", status: "aktif" });
-    setError("");
+    setFormData(item ? toSatpamForm(item) : EMPTY_SATPAM_FORM);
+    setFormErrors({});
+    setSubmitError("");
     setShowModal(true);
   };
 
   const handleCloseModal = () => {
     setShowModal(false);
     setEditingSatpam(null);
-    resetForm();
+    setFormData(EMPTY_SATPAM_FORM);
+    setFormErrors({});
+    setSubmitError("");
+  };
+
+  const handleReset = () => {
+    setFormData(editingSatpam ? toSatpamForm(editingSatpam) : EMPTY_SATPAM_FORM);
+    setFormErrors({});
+    setSubmitError("");
+  };
+
+  const handleChange = (field) => (event) => {
+    let { value } = event.target;
+    if (field === "kontak") value = sanitizePhoneInput(value);
+    setFormData((previous) => ({ ...previous, [field]: value }));
+    if (formErrors[field]) {
+      setFormErrors((previous) => ({ ...previous, [field]: undefined }));
+    }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!formData.nama_satpam.trim() || !formData.kontak.trim()) {
-      setError("Nama satpam dan kontak wajib diisi");
-      return;
-    }
+
+    const errors = {};
+    if (!formData.nama_satpam.trim()) errors.nama_satpam = "Nama satpam wajib diisi";
+    const kontakError = validatePhone(formData.kontak);
+    if (kontakError) errors.kontak = kontakError;
+    setFormErrors(errors);
+    setSubmitError("");
+    if (Object.keys(errors).length > 0) return;
 
     setSaving(true);
-    setError("");
     try {
       const payload = { nama_satpam: formData.nama_satpam.trim(), kontak: formData.kontak.trim(), status: formData.status };
       if (editingSatpam) {
@@ -68,7 +99,7 @@ export default function KelolaSatpam() {
       }
       handleCloseModal();
     } catch (err) {
-      setError(err.response?.data?.message || "Gagal menyimpan data satpam");
+      setSubmitError(err.response?.data?.message || "Gagal menyimpan data satpam");
     } finally {
       setSaving(false);
     }
@@ -112,7 +143,45 @@ export default function KelolaSatpam() {
         </section>
       </main>
 
-      {showModal && <div className="user-modal-overlay" onClick={handleCloseModal}><div className="user-modal-content" onClick={(event) => event.stopPropagation()}><div className="modal-header"><h2>{editingSatpam ? "Edit Satpam" : "Tambah Satpam"}</h2><FiX onClick={handleCloseModal} /></div><form onSubmit={handleSubmit}><input placeholder="Nama Satpam" value={formData.nama_satpam} onChange={(event) => setFormData({ ...formData, nama_satpam: event.target.value })} /><input placeholder="No Kontak" value={formData.kontak} onChange={(event) => setFormData({ ...formData, kontak: event.target.value })} /><select value={formData.status} onChange={(event) => setFormData({ ...formData, status: event.target.value })}><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><div className="modal-actions"><button type="button" onClick={handleCloseModal}>Batal</button><button type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</button></div></form></div></div>}
+      <FormModal
+        show={showModal}
+        title={editingSatpam ? "Edit Satpam" : "Tambah Satpam"}
+        icon={editingSatpam ? <FiEdit2 /> : <FiShield />}
+        onClose={handleCloseModal}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        saving={saving}
+        error={submitError}
+      >
+        <FormField id="satpam-nama" label="Nama Satpam" icon={<FiUser />} required full error={formErrors.nama_satpam}>
+          <input
+            {...fieldA11y("satpam-nama", formErrors.nama_satpam)}
+            type="text"
+            placeholder="Nama lengkap petugas keamanan"
+            value={formData.nama_satpam}
+            onChange={handleChange("nama_satpam")}
+            autoFocus
+          />
+        </FormField>
+
+        <FormField id="satpam-kontak" label="No. Kontak" icon={<FiPhone />} required error={formErrors.kontak}>
+          <input
+            {...fieldA11y("satpam-kontak", formErrors.kontak)}
+            type="tel"
+            inputMode="tel"
+            placeholder="Contoh: 081234567890"
+            value={formData.kontak}
+            onChange={handleChange("kontak")}
+          />
+        </FormField>
+
+        <FormField id="satpam-status" label="Status" icon={<FiToggleRight />} required>
+          <select id="satpam-status" value={formData.status} onChange={handleChange("status")}>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+        </FormField>
+      </FormModal>
       <DeleteConfirmation show={showDeleteModal} onClose={() => { setShowDeleteModal(false); setDeleteItem(null); }} onConfirm={handleDelete} title="Hapus Satpam" message={`Apakah Anda yakin ingin menghapus satpam "${deleteItem?.nama_satpam}"?`} isDeleting={isDeleting} />
     </div>
   );

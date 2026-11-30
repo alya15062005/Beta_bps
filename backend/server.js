@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import app from "./src/app.js";
 import { ensureOBStatusColumn } from "./src/models/penugasanModel.js";
-import { ensureUserStatusColumn } from "./src/models/userModel.js";
+import { ensureUserProfileColumns, ensureUserStatusColumn } from "./src/models/userModel.js";
 
 dotenv.config();
 
@@ -10,8 +10,9 @@ let server;
 const startServer = async () => {
   try {
     await ensureUserStatusColumn();
+    await ensureUserProfileColumns();
     await ensureOBStatusColumn();
-    const PORT = process.env.PORT || 5000;
+    const PORT = process.env.PORT || 5001;
     const HOST = process.env.HOST || '0.0.0.0';
     server = app.listen(PORT, HOST, () => {
       console.log(`Server running on ${HOST}:${PORT}`);

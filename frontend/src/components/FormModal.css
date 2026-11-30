@@ -1,0 +1,348 @@
+/* =========================================================
+   FORM MODAL (tambah/edit data di halaman admin)
+   Selector sengaja diawali `.fm-dialog .fm-form` agar lebih spesifik
+   dari aturan global seperti `form input` (Login.css),
+   `.form-group input` (KelolaArea.css), dan `.modal-content input`.
+   ========================================================= */
+
+.fm-overlay {
+  position: fixed;
+  inset: 0;
+  /* Di atas AdminSidebar versi mobile (z-index 9999). */
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.fm-dialog {
+  width: min(100%, 760px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  animation: fm-in 0.18s ease-out;
+  text-align: left;
+}
+
+.fm-dialog.fm-dialog-sm {
+  width: min(100%, 480px);
+}
+
+@keyframes fm-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Header ---------- */
+.fm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 28px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.fm-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.fm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #e8f5ec;
+  color: #00852d;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.fm-dialog .fm-title h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.fm-dialog .fm-title p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.fm-required-note {
+  color: #dc2626;
+  margin: 0 2px;
+}
+
+.fm-dialog .fm-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 20px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fm-dialog .fm-close:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+/* ---------- Form ---------- */
+.fm-dialog .fm-form {
+  padding: 24px 28px 26px;
+}
+
+.fm-dialog .fm-alert {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+.fm-dialog .fm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 22px;
+}
+
+.fm-dialog .fm-grid.fm-grid-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fm-dialog .fm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+}
+
+.fm-dialog .fm-field.fm-full {
+  grid-column: 1 / -1;
+}
+
+.fm-dialog .fm-field label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.fm-dialog .fm-label-icon {
+  display: inline-flex;
+  color: #00852d;
+  font-size: 14px;
+}
+
+.fm-dialog .fm-required {
+  color: #dc2626;
+  margin-left: -3px;
+}
+
+.fm-dialog .fm-form input,
+.fm-dialog .fm-form select,
+.fm-dialog .fm-form textarea {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+  color: #111827;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.fm-dialog .fm-form textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.fm-dialog .fm-form select {
+  cursor: pointer;
+}
+
+.fm-dialog .fm-form input::placeholder,
+.fm-dialog .fm-form textarea::placeholder {
+  color: #9ca3af;
+}
+
+.fm-dialog .fm-form input:focus,
+.fm-dialog .fm-form select:focus,
+.fm-dialog .fm-form textarea:focus {
+  border-color: #00852d;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 133, 45, 0.12);
+}
+
+.fm-dialog .fm-field.has-error input,
+.fm-dialog .fm-field.has-error select,
+.fm-dialog .fm-field.has-error textarea {
+  border-color: #f87171;
+  background: #fffafa;
+}
+
+.fm-dialog .fm-field.has-error input:focus,
+.fm-dialog .fm-field.has-error textarea:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.fm-dialog .fm-error {
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.fm-dialog .fm-hint {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* Input dengan tombol di kanan (misal tampilkan password). */
+.fm-dialog .fm-input-group {
+  position: relative;
+}
+
+.fm-dialog .fm-form .fm-input-group input {
+  padding-right: 44px;
+}
+
+.fm-dialog .fm-input-btn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.fm-dialog .fm-input-btn:hover {
+  background: #f3f4f6;
+  color: #00852d;
+}
+
+/* ---------- Tombol ---------- */
+.fm-dialog .fm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid #eef0f3;
+}
+
+.fm-dialog .fm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 140px;
+  height: 42px;
+  margin: 0;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.fm-dialog .fm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fm-dialog .fm-btn-reset {
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.fm-dialog .fm-btn-reset:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
+.fm-dialog .fm-btn-save {
+  border: 1px solid #00852d;
+  background: #00852d;
+  color: #ffffff;
+}
+
+.fm-dialog .fm-btn-save:hover:not(:disabled) {
+  background: #006b24;
+}
+
+@media (max-width: 640px) {
+  .fm-overlay {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .fm-header,
+  .fm-dialog .fm-form {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .fm-dialog .fm-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .fm-dialog .fm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .fm-dialog .fm-btn {
+    width: 100%;
+  }
+}

@@ -10,6 +10,7 @@ import shiftRoutes from "./routes/shiftRoutes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.join(__dirname, "upload");
+const frontendDist = path.join(__dirname, "../../frontend/dist");
 
 const app = express();
 
@@ -67,6 +68,7 @@ app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 // Serve uploaded files statically
 app.use("/uploads", express.static(uploadDir));
+app.use(express.static(frontendDist));
 
 // 🔍 DEBUG: Log SEMUA incoming requests
 app.use((req, res, next) => {
@@ -114,6 +116,11 @@ app.use("/api/area", areaRoutes);
 console.log("Area routes mounted");
 app.use("/api/shift", shiftRoutes);
 console.log("Shift routes mounted");
+
+// Serve the React shell for client-side routes in the single-site deployment.
+app.get(/^(?!\/api(?:\/|$)|\/uploads(?:\/|$)).*/, (req, res) => {
+  res.sendFile(path.join(frontendDist, "index.html"));
+});
 
 // Debug middleware
 app.use((req, res) => {

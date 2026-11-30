@@ -22,52 +22,100 @@ const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
-// Compatibility wrapper: convert Postgres-style $1 placeholders to ? for MySQL
-const query = async (sql, params = []) => {
-  // Detect RETURNING clause (Postgres style) and extract requested columns
-  const returningMatch = sql.match(/\bRETURNING\b\s+([\s\S]*?)$/i);
-  let returningCols = null;
-  if (returningMatch) {
-    returningCols = returningMatch[1].trim().replace(/;$/, '');
-    // remove RETURNING part from SQL before executing on MySQL
-    sql = sql.replace(/\bRETURNING\b[\s\S]*$/i, '');
-  }
-
-  // Convert Postgres $1 placeholders to MySQL ? and build a params array
-  const paramOrder = [];
-  const convertedSql = sql.replace(/\$(\d+)/g, (_, num) => {
-    paramOrder.push(Number(num));
-    return '?';
+// Ubah placeholder gaya Postgres ($1, $2, ...) menjadi ? untuk MySQL,
+// sekaligus menyusun ulang parameter sesuai urutan kemunculannya.
+const convertPlaceholders = (sql, params = []) => {
+  const order = [];
+  const converted = sql.replace(/\$(\d+)/g, (_, num) => {
+    order.push(Number(num));
+    return "?";
   });
-  const execParams = paramOrder.length > 0 ? paramOrder.map(i => params[i - 1]) : params;
-  const [result] = await pool.query(convertedSql, execParams);
+  return {
+    sql: converted,
+    params: order.length > 0 ? order.map((i) => params[i - 1]) : params,
+  };
+};
 
-  // If caller wanted RETURNING, emulate it using insertId + SELECT
-  if (returningCols) {
-    const insertId = result && result.insertId ? result.insertId : null;
-    // try to determine table name from INSERT INTO statement
-    const insertMatch = convertedSql.match(/INSERT\s+INTO\s+`?([a-zA-Z0-9_]+)`?/i);
-    if (insertId && insertMatch) {
-      const table = insertMatch[1];
-      // take column names from returningCols (comma separated)
-      const cols = returningCols.split(',').map(c => c.trim().split(/\s+/)[0].replace(/[`"']/g, ''));
-      // choose a primary key candidate (first col that starts with id_ or first col)
-      const pk = cols.find(c => /^id_/i.test(c)) || cols[0];
-      try {
-        const selectSql = `SELECT ${cols.join(', ')} FROM \`${table}\` WHERE \`${pk}\` = ?`;
-        const [rows] = await pool.query(selectSql, [insertId]);
-        return { rows };
-      } catch (err) {
-        // If select fails, return empty rows so callers can handle it
-        return { rows: [] };
-      }
-    }
-    return { rows: [] };
+// Cache nama kolom primary key per tabel (untuk emulasi INSERT ... RETURNING).
+const primaryKeyCache = new Map();
+const getPrimaryKey = async (table) => {
+  if (!primaryKeyCache.has(table)) {
+    // SHOW KEYS hanya membuka tabel ini (lebih ringan dari information_schema).
+    const [rows] = await pool.query(`SHOW KEYS FROM \`${table}\` WHERE Key_name = 'PRIMARY'`);
+    primaryKeyCache.set(table, rows[0]?.Column_name || null);
+  }
+  return primaryKeyCache.get(table);
+};
+
+const STATEMENT_PATTERNS = {
+  insert: /^\s*INSERT\s+INTO\s+`?(\w+)`?/i,
+  update: /^\s*UPDATE\s+`?(\w+)`?\s+SET\s+[\s\S]*?\s+WHERE\s+([\s\S]+?)\s*$/i,
+  delete: /^\s*DELETE\s+FROM\s+`?(\w+)`?\s+WHERE\s+([\s\S]+?)\s*$/i,
+};
+
+/**
+ * Wrapper kompatibilitas: kode ditulis dengan gaya Postgres ($1 dan RETURNING),
+ * sedangkan database-nya MySQL/MariaDB yang tidak mendukung RETURNING.
+ * RETURNING diemulasikan dengan SELECT:
+ *  - INSERT: ambil baris berdasarkan insertId + primary key tabel
+ *  - UPDATE: jalankan UPDATE, lalu SELECT dengan klausa WHERE yang sama
+ *  - DELETE: SELECT dulu dengan klausa WHERE yang sama, baru DELETE
+ * Hasil selalu berbentuk { rows, rowCount } seperti driver pg.
+ */
+const query = async (sql, params = []) => {
+  const returningMatch = sql.match(/\bRETURNING\b\s+([\s\S]*?)\s*;?\s*$/i);
+
+  if (!returningMatch) {
+    const { sql: converted, params: execParams } = convertPlaceholders(sql, params);
+    const [result] = await pool.query(converted, execParams);
+    if (Array.isArray(result)) return { rows: result, rowCount: result.length };
+    return { rows: [], rowCount: result?.affectedRows ?? 0, insertId: result?.insertId };
   }
 
-  // Normalize result: SELECT returns array rows, non-SELECT returns OkPacket
-  if (Array.isArray(result)) return { rows: result };
-  return { rows: [] };
+  const returning = returningMatch[1].trim();
+  const statement = sql.slice(0, returningMatch.index).trim();
+
+  const deleteMatch = statement.match(STATEMENT_PATTERNS.delete);
+  if (deleteMatch) {
+    const [, table, where] = deleteMatch;
+    const whereClause = convertPlaceholders(where, params);
+    const [rows] = await pool.query(
+      `SELECT ${returning} FROM \`${table}\` WHERE ${whereClause.sql}`,
+      whereClause.params
+    );
+    const { sql: converted, params: execParams } = convertPlaceholders(statement, params);
+    const [result] = await pool.query(converted, execParams);
+    return { rows: result.affectedRows > 0 ? rows : [], rowCount: result.affectedRows };
+  }
+
+  const { sql: converted, params: execParams } = convertPlaceholders(statement, params);
+  const [result] = await pool.query(converted, execParams);
+
+  const updateMatch = statement.match(STATEMENT_PATTERNS.update);
+  if (updateMatch) {
+    const [, table, where] = updateMatch;
+    const whereClause = convertPlaceholders(where, params);
+    const [rows] = await pool.query(
+      `SELECT ${returning} FROM \`${table}\` WHERE ${whereClause.sql}`,
+      whereClause.params
+    );
+    return { rows, rowCount: result.affectedRows };
+  }
+
+  const insertMatch = statement.match(STATEMENT_PATTERNS.insert);
+  if (insertMatch && result.insertId) {
+    const table = insertMatch[1];
+    const pk = await getPrimaryKey(table);
+    if (pk) {
+      const [rows] = await pool.query(
+        `SELECT ${returning} FROM \`${table}\` WHERE \`${pk}\` = ?`,
+        [result.insertId]
+      );
+      return { rows, rowCount: result.affectedRows, insertId: result.insertId };
+    }
+  }
+
+  return { rows: [], rowCount: result?.affectedRows ?? 0, insertId: result?.insertId };
 };
 
 export default { query, pool };

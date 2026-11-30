@@ -282,9 +282,6 @@ export default function Laporan() {
         } else if (filterTanggalSelesai && filterTanggalSelesai.trim() !== "" && 
                    (!filterTanggalMulai || filterTanggalMulai.trim() === "")) {
           response = await penugasanAPI.getLaporan(filterTanggalSelesai);
-        } else if (filterTanggalMulai && filterTanggalSelesai && filterTanggalMulai === filterTanggalSelesai && 
-                   filterTanggalMulai.trim() !== "" && filterTanggalSelesai.trim() !== "") {
-          response = await penugasanAPI.getLaporan(filterTanggalMulai);
         } else {
           response = await penugasanAPI.getLaporan();
         }

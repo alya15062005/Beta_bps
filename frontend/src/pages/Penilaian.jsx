@@ -44,7 +44,7 @@ const Penilaian = ({ data, onClose }) => {
           setSelectedNilai(laporan.nilai || "");
           setNamaPetugas(laporan.person_assigned || data?.petugas || "");
         }
-      } catch (err) {
+      } catch {
         // Laporan tidak ada, ini normal untuk penugasan baru
         console.log("ℹ️ Laporan belum ada untuk penugasan ini (normal untuk data baru)");
       } finally {
@@ -103,8 +103,6 @@ const Penilaian = ({ data, onClose }) => {
         return;
       }
 
-      // Convert file ke base64 jika ada
-      let fotoPath = null;
       if (fotoBukti) {
         // File akan dikirim via FormData, jadi tidak perlu konversi
         console.log("📷 File akan dikirim: ", fotoBukti.name);
@@ -204,7 +202,7 @@ const Penilaian = ({ data, onClose }) => {
         setTimeout(() => {
           try {
             onClose(response.data.data);
-          } catch (e) {
+          } catch {
             onClose();
           }
         }, 1500);

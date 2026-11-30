@@ -29,3 +29,18 @@ frontend/node_modules/
 .env
 dist/
 build/
+
+# Paket deploy & arsip hasil build (dibuat ulang saat perlu)
+deploy/
+*.zip
+
+# Pengaturan lokal tool / editor
+.claude/
+
+# Foto yang diunggah user saat aplikasi berjalan (bukan bagian source code).
+# File default tetap disimpan agar folder upload ada saat clone.
+backend/src/upload/*
+!backend/src/upload/user default.png
+
+# Cache tool analisis lokal
+graphify-out/

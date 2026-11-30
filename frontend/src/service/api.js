@@ -1,6 +1,10 @@
 import axios from "axios";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:5000/api`;
+const API_BASE_URL = import.meta.env.VITE_API_URL || (
+  import.meta.env.DEV
+    ? `${window.location.protocol}//${window.location.hostname}:5000/api`
+    : "/api"
+);
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
 
 const apiClient = axios.create({
@@ -124,14 +128,6 @@ export const shiftAPI = {
   create: (data) => apiClient.post("/shift", data),
   update: (id, data) => apiClient.put(`/shift/${id}`, data),
   delete: (id) => apiClient.delete(`/shift/${id}`),
-};
-
-// userAPI placeholder untuk KelolaUser (tanpa backend)
-export const userAPI = {
-  getAll: () => Promise.resolve({ data: { success: true, data: [] } }),
-  create: (data) => Promise.resolve({ data: { success: true } }),
-  update: (id, data) => Promise.resolve({ data: { success: true } }),
-  delete: (id) => Promise.resolve({ data: { success: true } }),
 };
 
 export default apiClient;

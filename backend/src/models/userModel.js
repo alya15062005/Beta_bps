@@ -17,6 +17,40 @@ export const ensureUserStatusColumn = async () => {
   }
 };
 
+export const ensureUserProfileColumns = async () => {
+  const columns = [
+    { name: "nip", ddl: "ALTER TABLE users ADD COLUMN nip VARCHAR(30) NULL" },
+    { name: "no_whatsapp", ddl: "ALTER TABLE users ADD COLUMN no_whatsapp VARCHAR(20) NULL" },
+  ];
+
+  try {
+    for (const column of columns) {
+      const check = await pool.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = $1 AND TABLE_NAME = 'users' AND COLUMN_NAME = $2",
+        [process.env.DB_NAME, column.name]
+      );
+      const count = check.rows && check.rows[0] ? parseInt(check.rows[0].cnt || 0, 10) : 0;
+      if (count === 0) {
+        await pool.query(column.ddl);
+      }
+    }
+  } catch (error) {
+    console.error("Error ensuring users profile columns:", error);
+    throw error;
+  }
+};
+
+const PUBLIC_USER_COLUMNS =
+  "id_user, username, email, nama_lengkap, nip, no_whatsapp, role, COALESCE(status, 'aktif') AS status, foto";
+
+export const findPublicUserById = async (id) => {
+  const result = await pool.query(
+    `SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id_user = $1`,
+    [id]
+  );
+  return result.rows[0];
+};
+
 export const findUserByUsername = async (username) => {
   try {
     const result = await pool.query(
@@ -43,11 +77,11 @@ export const findUserById = async (id) => {
   }
 };
 
-export const createUser = async (username, password, nama_lengkap = null, role = "user", status = "aktif", email = null) => {
+export const createUser = async (username, password, nama_lengkap = null, role = "user", status = "aktif", email = null, nip = null, no_whatsapp = null) => {
   try {
     const result = await pool.query(
-      "INSERT INTO users (username, password, nama_lengkap, role, status, email) VALUES ($1, $2, $3, $4, COALESCE($5, 'aktif'), $6) RETURNING id_user, username, nama_lengkap, role, status, email",
-      [username, password, nama_lengkap, role, status, email]
+      "INSERT INTO users (username, password, nama_lengkap, role, status, email, nip, no_whatsapp) VALUES ($1, $2, $3, $4, COALESCE($5, 'aktif'), $6, $7, $8) RETURNING id_user, username, nama_lengkap, role, status, email, nip, no_whatsapp",
+      [username, password, nama_lengkap, role, status, email, nip, no_whatsapp]
     );
     return result.rows[0];
   } catch (error) {
@@ -86,6 +120,14 @@ export const updateUser = async (id, data) => {
       setFields.push(`status = $${idx++}`);
       values.push(data.status);
     }
+    if (data.nip !== undefined) {
+      setFields.push(`nip = $${idx++}`);
+      values.push(data.nip);
+    }
+    if (data.no_whatsapp !== undefined) {
+      setFields.push(`no_whatsapp = $${idx++}`);
+      values.push(data.no_whatsapp);
+    }
     if (data.foto !== undefined) {
       setFields.push(`foto = $${idx++}`);
       values.push(data.foto);
@@ -96,11 +138,12 @@ export const updateUser = async (id, data) => {
     }
 
     values.push(id);
-    const result = await pool.query(
-      `UPDATE users SET ${setFields.join(", ")} WHERE id_user = $${idx} RETURNING id_user, username, nama_lengkap, role, status, email, foto`,
+    // MySQL tidak mendukung UPDATE ... RETURNING, jadi ambil ulang datanya setelah update.
+    await pool.query(
+      `UPDATE users SET ${setFields.join(", ")} WHERE id_user = $${idx}`,
       values
     );
-    return result.rows[0];
+    return findPublicUserById(id);
   } catch (error) {
     console.error("Error updating user:", error);
     throw error;
@@ -119,7 +162,7 @@ export const deleteUser = async (id) => {
 export const getAllUsers = async () => {
   try {
     const result = await pool.query(
-      "SELECT id_user, username, email, nama_lengkap, role, COALESCE(status, 'aktif') AS status, foto FROM users"
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM users`
     );
     return result.rows;
   } catch (error) {

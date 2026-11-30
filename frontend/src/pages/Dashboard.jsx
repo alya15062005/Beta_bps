@@ -222,12 +222,6 @@ export default function Dashboard() {
     return new Date(dateString).toLocaleDateString('id-ID', options);
   };
 
-  // Format status
-  const getStatusClass = (status) => {
-    if (!status) return 'belum';
-    return status.toLowerCase() === 'selesai' ? 'selesai' : 'belum';
-  };
-
   const fallbackShifts = [
     { nama_shift: 'Pagi', jam_mulai: '07:00', jam_selesai: '10:30', icon: iconPagi },
     { nama_shift: 'Siang', jam_mulai: '10:30', jam_selesai: '14:00', icon: iconSiang },

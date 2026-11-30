@@ -409,3 +409,20 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
   border: 1px solid #f0f0f0; 
 }
+@media (max-width: 768px) {
+  .filter-grid,
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filter-item,
+  .chart-card {
+    min-width: 0;
+  }
+
+  .filter-item input,
+  .filter-item select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

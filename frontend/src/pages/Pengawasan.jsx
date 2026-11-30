@@ -23,17 +23,6 @@ export default function Pengawasan() {
 
   // Helper function untuk transform data item
   const transformItem = (item) => {
-    const tanggalAwal = new Date(item.tanggal_awal).toLocaleDateString('id-ID', { 
-      day: 'numeric', 
-      month: 'short', 
-      year: '2-digit' 
-    });
-    const tanggalAkhir = new Date(item.tanggal_akhir).toLocaleDateString('id-ID', { 
-      day: 'numeric', 
-      month: 'short', 
-      year: '2-digit' 
-    });
-
     const tugas = item.detail_pekerjaan || "-";
     const shift = item.shift || "-";
     const petugas = item.nama_ob || "-";

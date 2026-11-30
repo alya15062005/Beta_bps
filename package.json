@@ -1,0 +1,7 @@
+{
+  "name": "bps-app",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix backend start"
+  }
+}

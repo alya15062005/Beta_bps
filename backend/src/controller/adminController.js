@@ -57,9 +57,46 @@ export const getDashboardStats = async (req, res) => {
   }
 };
 
+const cleanText = (value) => (typeof value === "string" ? value.trim() : "");
+
+// Ubah nomor WhatsApp ke format 62xxxxxxxxxx agar seragam dan bisa dipakai di wa.me.
+const normalizeWhatsapp = (value) => {
+  const digits = cleanText(value).replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits;
+};
+
+// Validasi NIP & WhatsApp. Mengembalikan pesan error atau null.
+const validateProfileFields = ({ nip, no_whatsapp }) => {
+  if (nip && !/^\d{8,20}$/.test(nip)) {
+    return "NIP hanya boleh berisi angka (8-20 digit)";
+  }
+  if (no_whatsapp && !/^62\d{8,13}$/.test(no_whatsapp)) {
+    return "Nomor WhatsApp tidak valid";
+  }
+  return null;
+};
+
+const duplicateUserResponse = (res, error) => {
+  if (error?.code === "ER_DUP_ENTRY") {
+    res.status(409).json({
+      success: false,
+      message: "Username sudah digunakan, silakan pilih username lain"
+    });
+    return true;
+  }
+  return false;
+};
+
 export const createUserAdmin = async (req, res) => {
   try {
-    const { nama_lengkap, email, role, status, password } = req.body;
+    const { role, status, password } = req.body;
+    const nama_lengkap = cleanText(req.body.nama_lengkap);
+    const email = cleanText(req.body.email);
+    const nip = cleanText(req.body.nip);
+    const no_whatsapp = normalizeWhatsapp(req.body.no_whatsapp);
 
     if (!email || !password || !nama_lengkap) {
       return res.status(400).json({
@@ -68,9 +105,23 @@ export const createUserAdmin = async (req, res) => {
       });
     }
 
-    const username = email.trim();
+    const profileError = validateProfileFields({ nip, no_whatsapp });
+    if (profileError) {
+      return res.status(400).json({ success: false, message: profileError });
+    }
+
+    const username = cleanText(req.body.username) || email;
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = await createUser(username, hashedPassword, nama_lengkap, role || "user", status || "nonaktif", email.trim());
+    const newUser = await createUser(
+      username,
+      hashedPassword,
+      nama_lengkap,
+      role || "user",
+      status || "nonaktif",
+      email,
+      nip || null,
+      no_whatsapp || null
+    );
 
     res.status(201).json({
       success: true,
@@ -78,6 +129,7 @@ export const createUserAdmin = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating user:", error);
+    if (duplicateUserResponse(res, error)) return;
     res.status(500).json({
       success: false,
       message: error.message
@@ -116,7 +168,27 @@ export const updateUserAdmin = async (req, res) => {
     };
     if (email?.trim()) {
       updateData.email = email.trim();
-      updateData.username = email.trim();
+    }
+    // Username diisi terpisah; jika kosong tetap mengikuti email seperti sebelumnya.
+    const username = cleanText(req.body.username);
+    if (username) {
+      updateData.username = username;
+    } else if (updateData.email) {
+      updateData.username = updateData.email;
+    }
+
+    if (req.body.nip !== undefined) {
+      updateData.nip = cleanText(req.body.nip) || null;
+    }
+    if (req.body.no_whatsapp !== undefined) {
+      updateData.no_whatsapp = normalizeWhatsapp(req.body.no_whatsapp) || null;
+    }
+    const profileError = validateProfileFields({
+      nip: updateData.nip,
+      no_whatsapp: updateData.no_whatsapp,
+    });
+    if (profileError) {
+      return res.status(400).json({ success: false, message: profileError });
     }
 
     if (password) {
@@ -130,6 +202,7 @@ export const updateUserAdmin = async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating user:", error);
+    if (duplicateUserResponse(res, error)) return;
     res.status(500).json({
       success: false,
       message: error.message
